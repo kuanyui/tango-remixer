@@ -486,6 +486,8 @@ class IconThemeOptions:
 
     e.g. if set to `/xdg_icon_themes/`, the icon `Humanity/apps/48/totem.svg` will be accessible in C++ as `:/xdg_icon_themes/Humanity/apps/48/totem.svg`"""
     extra_icon_themes: List[ExtraIconTheme]
+    jobs: int
+    """Similar to `make --jobs`. For converting SVG to PNG via Inkscape."""
     included_icons_text: str | None = None
     """The content of included_icons.txt when it came from standard input; else it is read from the file when needed."""
 
@@ -747,6 +749,12 @@ TODO: Currently the `theme.index` file under the specified path is ignored, only
 """
         )
         parser.add_argument(
+            '--jobs', '-j',
+            type=int,
+            default=os.environ.get("CMAKE_BUILD_PARALLEL_LEVEL") or max(1, (os.cpu_count() or 1) - 1),
+            help="Max parallel Inkscape processes. Default: the environment variable `CMAKE_BUILD_PARALLEL_LEVEL`, or CPU count - 1 if it is unset."
+        )
+        parser.add_argument(
             '--verbose',
             type=bool,
             default=False,
@@ -784,6 +792,7 @@ TODO: Currently the `theme.index` file under the specified path is ignored, only
             generate_scales=args.generate_scales,
             qrc_qresource_prefix=args.qrc_qresource_prefix,
             extra_icon_themes=args.extra_icon_theme,
+            jobs=max(1, args.jobs),
             debug=args.debug,
             verbose=args.verbose,
         )
@@ -961,14 +970,14 @@ def key_for_sorting_size(getter: Callable[[T], IconSizeType]) -> Callable[[T], T
     return key
 
 class SvgToPngConverter:
-    """Call Inkscape to convert SVG to PNG using asyncio. Runs up to CPU count - 1 parallel processes."""
+    """Call Inkscape to convert SVG to PNG using asyncio. Runs up to `--jobs` parallel processes."""
 
     @staticmethod
     def check_inkscape_exists() -> bool:
         return shutil.which("inkscape") is not None
 
     def __init__(self) -> None:
-        self.process_count = max(1, (os.cpu_count() or 1) - 1)
+        self.process_count = OPTIONS.jobs
         self.semaphore = asyncio.Semaphore(self.process_count)
         self.logger = logging.getLogger(__name__)
 

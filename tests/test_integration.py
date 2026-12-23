@@ -102,6 +102,7 @@ class TestEndToEndPipeline(unittest.TestCase):
             verbose=False,
             debug=False,
             extra_icon_themes=[],
+            jobs=1,
         )
 
         # Snapshot module-level state we'll mutate, so we can restore it.
